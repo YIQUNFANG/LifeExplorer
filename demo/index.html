@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>人生支线塔罗 Demo</title>
+<style>
+:root{--bg:#14121c;--paper:#f4efe4;--ink:#1d1a24;--gold:#d9b86c;--dim:#8b86a0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:#0b0a10;color:var(--paper);font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+#app{position:relative;max-width:430px;height:100%;margin:0 auto;background:radial-gradient(120% 80% at 50% 0%,#2a2340,var(--bg));overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px;font-size:13px;color:var(--dim)}
+header b{color:var(--gold);font-weight:600}
+main{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:8px 20px 20px;overflow-y:auto}
+.screen.on{display:flex}
+nav{display:flex;border-top:1px solid #2c2740;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--dim);padding:14px 0;font-size:14px}
+nav button.on{color:var(--gold)}
+.btn{background:var(--gold);color:#2a2112;border:0;border-radius:24px;padding:13px 28px;font-size:16px;font-weight:600}
+.btn.ghost{background:none;color:var(--gold);border:1px solid var(--gold)}
+.btn[disabled]{opacity:.35}
+.muted{color:var(--dim);font-size:13px;text-align:center;line-height:1.6}
+
+/* tarot card */
+.card{width:230px;height:345px;border-radius:14px;position:relative;flex:none;perspective:900px}
+.face{position:absolute;inset:0;border-radius:14px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;backface-visibility:hidden;transition:transform .5s}
+.front{background:var(--paper);color:var(--ink);border:2px solid var(--ink);box-shadow:0 10px 30px #0008}
+.front .num{font-size:13px;letter-spacing:4px}
+.front .glyph{flex:1;display:flex;align-items:center;justify-content:center;font-size:84px;width:100%;margin:8px 0;border:1.5px solid currentColor;border-radius:8px;position:relative;overflow:hidden}
+.front .glyph span{filter:grayscale(1) contrast(1.4) brightness(.55);transition:filter .2s}
+.front .name{font-size:18px;font-weight:700;margin-bottom:6px}
+.front .task{font-size:12px;line-height:1.55;text-align:center;min-height:56px}
+.card.color .front{background:linear-gradient(160deg,var(--c1),var(--c2));color:#fff}
+.card.color .glyph span{filter:none}
+.card.color .glyph{background:radial-gradient(circle,#fff3,#0000)}
+.back{background:repeating-linear-gradient(45deg,#2b2350 0 8px,#241d45 8px 16px);border:2px solid var(--gold);transform:rotateY(180deg);box-shadow:0 10px 30px #0008;align-items:center;justify-content:center;font-size:42px;color:var(--gold)}
+.card.down .front{transform:rotateY(180deg)}
+.card.down .back{transform:rotateY(0)}
+.bloom{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,var(--c1),var(--c2));clip-path:circle(0% at 50% 50%);mix-blend-mode:color}
+.card.blooming .bloom{animation:bloom 2s ease-out forwards}
+@keyframes bloom{to{clip-path:circle(80% at 50% 50%)}}
+.card.blooming .front{animation:tint 2s ease-out forwards}
+@keyframes tint{to{background:linear-gradient(160deg,var(--c1),var(--c2));color:#fff}}
+.card.blooming .glyph span{animation:untint 2s ease-out forwards}
+@keyframes untint{to{filter:none}}
+.card.fly{animation:fly .9s ease-in forwards}
+@keyframes fly{to{transform:translateY(260px) scale(.15);opacity:0}}
+
+/* altar */
+#deck{position:relative;width:230px;height:345px;margin:16px 0}
+#deck .back{position:absolute;inset:0;transform:none;border-radius:14px;transition:transform .35s}
+#deck.shaking{animation:shk .5s ease-in-out}
+@keyframes shk{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-26px) rotate(-8deg)}35%{transform:translateX(26px) rotate(8deg)}55%{transform:translateX(-20px) rotate(-6deg)}75%{transform:translateX(20px) rotate(6deg)}}
+#fan{position:relative;width:100%;height:230px;margin-top:40px}
+#fan .fc{position:absolute;bottom:0;width:72px;height:108px;border-radius:8px;cursor:pointer;transform-origin:50% 140%;transition:margin .2s}
+#fan .fc .back{position:absolute;inset:0;transform:none;font-size:20px;border-radius:8px;border-width:1.5px}
+#fan .fc:hover,#fan .fc:active{margin-bottom:14px}
+
+/* hold ring */
+#hold{position:relative;width:96px;height:96px;margin-top:16px;touch-action:none}
+#hold svg{position:absolute;inset:0;transform:rotate(-90deg)}
+#hold circle{fill:none;stroke-width:5}
+#hold .bg{stroke:#3a3354}
+#hold .fg{stroke:var(--gold);stroke-linecap:round;stroke-dasharray:276.5;stroke-dashoffset:276.5}
+#hold span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--gold);text-align:center;line-height:1.3}
+#menu{position:absolute;right:16px;top:8px;background:none;border:0;color:var(--dim);font-size:22px;z-index:2}
+
+/* modals */
+.modal{position:absolute;inset:0;background:#000b;display:none;align-items:flex-end;z-index:10}
+.modal.on{display:flex}
+.sheet{background:#1e1a2e;width:100%;border-radius:20px 20px 0 0;padding:20px 20px 28px}
+.sheet h3{margin:0 0 4px}
+.tabs{display:flex;gap:8px;margin:14px 0}
+.tabs button{flex:1;padding:10px 0;border-radius:10px;border:1px solid #3a3354;background:none;color:var(--paper)}
+.tabs button.on{border-color:var(--gold);color:var(--gold)}
+.pane{display:none;min-height:96px}
+.pane.on{display:block}
+.pane input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid #3a3354;background:#14121c;color:var(--paper);font-size:15px;user-select:text}
+.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.moods button{font-size:15px;padding:12px 0;border-radius:10px;border:1px solid #3a3354;background:none;color:var(--paper)}
+.moods button.on{border-color:var(--gold);background:#d9b86c22}
+#photoPrev{max-width:100%;max-height:120px;border-radius:8px;margin-top:8px;display:none}
+
+/* collection */
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.mini{aspect-ratio:2/3;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;position:relative;border:1px solid #3a3354;background:#1c1830;color:#4a4468;overflow:hidden}
+.mini small{font-size:10px;margin-top:4px}
+.mini.got{background:linear-gradient(160deg,var(--c1),var(--c2));color:#fff;border-color:#fff6;box-shadow:inset 0 0 20px #fff3;cursor:pointer}
+.mini.got::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#0000 30%,#fff5 50%,#0000 70%);transform:translateX(var(--sh,0%));pointer-events:none}
+#detail .card{width:260px;height:390px;cursor:pointer}
+.archive{background:var(--paper);color:var(--ink);border:2px solid var(--ink);transform:rotateY(180deg);align-items:flex-start!important;font-size:13px;line-height:1.8;overflow:auto}
+.card.flip .front{transform:rotateY(180deg)}
+.card.flip .archive{transform:rotateY(0)}
+.archive img{width:100%;border-radius:6px;margin-top:6px}
+
+.toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-20px);background:var(--gold);color:#2a2112;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;z-index:20;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+#dev{font-size:11px;color:#5a5472;text-align:center;padding:6px}
+#dev a{color:#7a7398;text-decoration:underline;margin:0 6px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span>🎴 人生支线塔罗</span><span id="drawStat"></span></header>
+  <main>
+    <section class="screen on" id="s-home"></section>
+    <section class="screen" id="s-altar">
+      <div class="muted" id="altarTip">在牌堆上滑动，洗牌</div>
+      <div id="deck"></div>
+      <div id="fan" style="display:none"></div>
+      <div id="pickView" style="display:none;flex-direction:column;align-items:center;gap:14px"></div>
+      <button class="btn ghost" id="altarBack" style="margin-top:14px;border-color:#3a3354;color:var(--dim)">返回</button>
+    </section>
+    <section class="screen" id="s-box">
+      <div class="muted" id="boxTitle" style="margin-bottom:12px"></div>
+      <div id="grid"></div>
+    </section>
+    <div class="toast" id="toast"></div>
+  </main>
+  <div id="dev">DEMO 调试：<a id="devShake">模拟摇一摇</a><a id="devDay">模拟新的一天</a><a id="devReset">重置全部数据</a></div>
+  <nav><button id="n-home" class="on">今日支线</button><button id="n-box">陈列盒</button></nav>
+
+  <div class="modal" id="stamp"><div class="sheet">
+    <h3>留下一个印记</h3><div class="muted" style="text-align:left">三选一即可点亮</div>
+    <div class="tabs"><button data-p="photo">📷 拍一张</button><button data-p="text">✍️ 记一句</button><button data-p="mood" class="on">😌 选心情</button></div>
+    <div class="pane" data-p="photo"><input type="file" accept="image/*" id="photoIn"><img id="photoPrev"></div>
+    <div class="pane" data-p="text"><input type="text" id="textIn" maxlength="20" placeholder="不超过 20 个字"></div>
+    <div class="pane on" data-p="mood"><div class="moods" id="moods"></div></div>
+    <div style="display:flex;gap:10px;margin-top:16px"><button class="btn ghost" id="stampCancel" style="flex:1">取消</button><button class="btn" id="stampOk" style="flex:2" disabled>点亮</button></div>
+  </div></div>
+
+  <div class="modal" id="detail" style="align-items:center;justify-content:center"></div>
+  <div class="modal" id="confirm" style="align-items:center"><div class="sheet" style="margin:0 24px;border-radius:16px;text-align:center">
+    <h3>将这张牌放归宇宙，等待下次相遇？</h3><div class="muted">不会有任何惩罚，明天照常有新的牌。</div>
+    <div style="display:flex;gap:10px;margin-top:16px"><button class="btn ghost" id="relNo" style="flex:1">再想想</button><button class="btn" id="relYes" style="flex:1">放生</button></div>
+  </div></div>
+</div>
+
+<script>
+const CARDS=[
+ {id:'fool',num:'0',name:'愚者 · 逆向漫游',g:'🚌',task:'下班或周末，坐反方向的公交/地铁到任意没听过的站下车，步行探索 500 米。',c:['#f6a04d','#e8476b']},
+ {id:'magician',num:'I',name:'魔术师 · 左手挑战',g:'🪄',task:'今天尝试用非惯用手刷牙、拿水杯或吃一顿早餐。',c:['#7c5cff','#38b6ff']},
+ {id:'empress',num:'III',name:'女皇 · 味蕾特权',g:'🍱',task:'今晚点一份平时舍不得点的贵价外卖，关掉工作群，配一部老电影吃完。',c:['#ff8fab','#ffb703']},
+ {id:'lovers',num:'VI',name:'恋人 · 久违问候',g:'💌',task:'翻开微信列表最底部，给一个半年没联系的老朋友发一句“突然想起你，最近好吗”。',c:['#ff5d8f','#b5179e']},
+ {id:'chariot',num:'VII',name:'战车 · 提前一站',g:'🛤️',task:'今天回家提前一站下车，走一条从来没走过的小巷子回家。',c:['#2ec4b6','#3a86ff']},
+ {id:'hermit',num:'IX',name:'隐士 · 数字断联',g:'🏮',task:'今晚睡前 1 小时，把手机放在客厅充电，看纸质书或单纯发呆。',c:['#f4a261','#6a4c93']},
+ {id:'temperance',num:'XIV',name:'节制 · 慢食主义',g:'🍵',task:'下一顿饭放下手机，专心咀嚼，分辨出食物里至少三种调料的味道。',c:['#90be6d','#43aa8b']},
+ {id:'star',num:'XVII',name:'星星 · 微小愿望',g:'⭐',task:'路过一家一直想进去的小店，今天进去看一看。',c:['#4cc9f0','#4361ee']},
+ {id:'moon',num:'XVIII',name:'月亮 · 夜晚观察者',g:'🌙',task:'晚上出门散步 20 分钟，抬头观察今晚的月亮形状，并拍下路边一盏好看的路灯。',c:['#5e60ce','#1b1f5e']},
+ {id:'sun',num:'XIX',name:'太阳 · 追光计划',g:'☀️',task:'比平时早起 20 分钟，去阳台或窗边晒 10 分钟太阳，喝一杯温水。',c:['#ffd166','#ef476f']},
+];
+const MOODS=[['😌','治愈'],['🤪','发疯'],['✨','充电'],['☕️','惬意'],['🌙','微醺'],['🌱','新鲜']];
+const KEY='lifeexplorer_demo_v2';
+const fresh=()=>({freeRedo:1,claimed:[],active:null,lit:[],lastDraw:null,dayOffset:0});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+S=S||fresh();
+const today=()=>new Date(Date.now()+(S.dayOffset||0)*864e5).toISOString().slice(0,10);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('存储空间不足，照片未保存')}};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const byId=id=>CARDS.find(c=>c.id===id);
+const style=c=>`--c1:${c.c[0]};--c2:${c.c[1]}`;
+const pool=()=>CARDS.filter(c=>!S.claimed.includes(c.id));
+const canDraw=()=>S.lastDraw!==today();
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)}
+
+function cardHTML(c,cls=''){return `<div class="card ${cls}" style="${style(c)}"><div class="face front"><div class="num">${c.num}</div><div class="glyph"><span>${c.g}</span><div class="bloom"></div></div><div class="name">${c.name}</div><div class="task">${c.task}</div></div><div class="face back">✦</div></div>`}
+
+function show(tab){
+  $$('.screen').forEach(s=>s.classList.remove('on'));
+  $('#s-'+tab).classList.add('on');
+  $('#n-home').classList.toggle('on',tab==='home'||tab==='altar');
+  $('#n-box').classList.toggle('on',tab==='box');
+  if(tab==='home')renderHome();
+  if(tab==='box')renderBox();
+}
+$('#n-home').onclick=()=>show('home');
+$('#n-box').onclick=()=>show('box');
+
+function renderHome(){
+  $('#drawStat').innerHTML='今日抽牌 <b>'+(S.active?'已领取':canDraw()?'可用':'已用')+'</b>';
+  const el=$('#s-home');
+  if(S.active){
+    const c=byId(S.active);
+    el.innerHTML=`<button id="menu">⋯</button><div style="height:12px"></div>${cardHTML(c,'')}<div id="hold"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" cx="50" cy="50" r="44"/></svg><span>长按<br>点亮此牌</span></div><div class="muted" style="margin-top:10px">不用赶时间，想做的时候再点亮</div>`;
+    $('#menu').onclick=()=>$('#confirm').classList.add('on');
+    bindHold();
+  }else if(pool().length===0){
+    el.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px"><div style="font-size:56px">🎉</div><div class="muted">牌池里的 ${CARDS.length} 张支线都已领取过了<br>去陈列盒看看你的收藏吧</div><button class="btn" onclick="show('box')">打开陈列盒</button></div>`;
+  }else{
+    const ok=canDraw();
+    el.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px"><div class="card down" style="transform:scale(.8)"><div class="face front"></div><div class="face back">✦</div></div><div class="muted">${ok?'今天的牌，还在等你翻开':'今天已经抽过牌了<br>明天 00:00 再来'}</div><button class="btn" id="goAltar" ${ok?'':'disabled'}>去抽牌</button><div class="muted">牌池剩余 ${pool().length} / ${CARDS.length}</div></div>`;
+    $('#goAltar').onclick=openAltar;
+  }
+}
+
+/* altar */
+let shuffled=false,excluded=[],shakeOn=false,shakeAsked=false;
+function triggerShuffle(byShake){
+  if(shuffled||$('#deck').style.display==='none')return;
+  shuffled=true;shakeOn=false;
+  if(navigator.vibrate)navigator.vibrate(byShake?[40,30,40,30,40]:30);
+  const d=$('#deck');
+  if(byShake){d.classList.add('shaking');toast('✨ 隐藏手势：摇一摇洗牌')}
+  setTimeout(()=>{d.classList.remove('shaking');dealFan()},byShake?650:350);
+}
+let shakeHits=[],lastAcc=null;
+window.addEventListener('devicemotion',e=>{
+  if(!shakeOn)return;
+  const a=e.accelerationIncludingGravity;if(!a)return;
+  if(lastAcc){
+    const d=Math.abs(a.x-lastAcc.x)+Math.abs(a.y-lastAcc.y)+Math.abs(a.z-lastAcc.z);
+    const now=Date.now();
+    if(d>28){shakeHits=shakeHits.filter(t=>now-t<1000);shakeHits.push(now);if(shakeHits.length>=3){shakeHits=[];triggerShuffle(true)}}
+  }
+  lastAcc={x:a.x,y:a.y,z:a.z};
+});
+async function armShake(){
+  if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'&&!shakeAsked){
+    shakeAsked=true;
+    try{await DeviceMotionEvent.requestPermission()}catch(e){}
+  }
+  shakeOn=!shuffled;lastAcc=null;shakeHits=[];
+}
+function openAltar(){
+  show('altar');
+  shuffled=false;shakeOn=false;
+  armShake();
+  $('#fan').style.display='none';$('#pickView').style.display='none';
+  $('#deck').style.display='block';$('#altarBack').style.display='';
+  $('#altarTip').textContent='在牌堆上滑动，洗牌';
+  const d=$('#deck');d.innerHTML='';
+  for(let i=0;i<6;i++){const b=document.createElement('div');b.className='face back';b.style.transform=`translate(${i*1.5}px,${-i*1.5}px)`;b.textContent='✦';d.appendChild(b)}
+  let moved=0,lx=null;
+  const mv=x=>{if(lx!==null){moved+=Math.abs(x-lx);[...d.children].forEach((b,i)=>b.style.transform=`translate(${(Math.random()-.5)*90}px,${-i*1.5+(Math.random()-.5)*20}px) rotate(${(Math.random()-.5)*20}deg)`);if(moved>160)triggerShuffle(false)}lx=x};
+  d.onpointermove=e=>{if(e.buttons||e.pointerType==='touch')mv(e.clientX)};
+  d.onpointerdown=e=>{lx=e.clientX};
+  d.onpointerup=()=>{lx=null};
+  d.onclick=()=>{if(moved<160&&!shuffled){lx=0;moved+=80;mv(Math.random()*200)}};
+}
+function dealFan(){
+  const p=pool().filter(c=>!excluded.includes(c.id)).sort(()=>Math.random()-.5);
+  $('#deck').style.display='none';$('#pickView').style.display='none';
+  $('#altarTip').textContent='凭直觉，抽一张';
+  const f=$('#fan');f.style.display='block';f.innerHTML='';
+  const n=p.length,W=f.clientWidth||390,span=Math.min(W-90,n*44);
+  p.forEach((c,i)=>{
+    const t=n===1?.5:i/(n-1),x=(W-72)/2+(t-.5)*span,rot=(t-.5)*Math.min(60,n*7);
+    f.insertAdjacentHTML('beforeend',`<div class="fc" style="left:${x}px;transform:rotate(${rot}deg)"><div class="face back">✦</div></div>`);
+    f.lastElementChild.onclick=()=>pickCard(c);
+  });
+}
+function pickCard(c){
+  if(navigator.vibrate)navigator.vibrate(15);
+  $('#fan').style.display='none';$('#altarBack').style.display='none';
+  $('#altarTip').textContent='这是今天的指引';
+  const v=$('#pickView');v.style.display='flex';
+  const redo=S.freeRedo>0&&pool().filter(x=>x.id!==c.id&&!excluded.includes(x.id)).length>0;
+  v.innerHTML=cardHTML(c,'down')+`<div style="display:flex;flex-direction:column;gap:10px;align-items:center"><button class="btn" id="accept">接受指引</button><button class="btn ghost" id="giveup">${redo?'换一张（新手礼，仅此一次）':'放弃，明天再抽'}</button></div>`;
+  const card=v.querySelector('.card');
+  setTimeout(()=>card.classList.remove('down'),80);
+  $('#accept').onclick=()=>{S.active=c.id;S.claimed.push(c.id);S.lastDraw=today();excluded=[];save();toast('已接受指引 ✦');show('home')};
+  $('#giveup').onclick=()=>{
+    if(redo){S.freeRedo--;excluded.push(c.id);save();toast('已放回，再抽一张');$('#altarBack').style.display='';dealFan()}
+    else{S.lastDraw=today();excluded=[];save();toast('明天会有新的牌等你');show('home')}
+  };
+}
+$('#altarBack').onclick=()=>{shakeOn=false;show('home')};
+
+/* release */
+$('#relNo').onclick=()=>$('#confirm').classList.remove('on');
+$('#relYes').onclick=()=>{S.active=null;save();$('#confirm').classList.remove('on');toast('已放归宇宙');renderHome()};
+
+/* hold to light */
+function bindHold(){
+  const h=$('#hold'),fg=h.querySelector('.fg');let raf=null,t0=0,done=false;
+  const step=t=>{const p=Math.min((t-t0)/1500,1);fg.style.strokeDashoffset=276.5*(1-p);if(p>=1&&!done){done=true;if(navigator.vibrate)navigator.vibrate(60);openStamp()}else if(!done)raf=requestAnimationFrame(step)};
+  const start=e=>{e.preventDefault();done=false;t0=performance.now();raf=requestAnimationFrame(step)};
+  const stop=()=>{cancelAnimationFrame(raf);if(!done)fg.style.strokeDashoffset=276.5};
+  h.onpointerdown=start;h.onpointerup=h.onpointerleave=h.onpointercancel=stop;h.oncontextmenu=e=>e.preventDefault();
+}
+
+/* stamp */
+let stampData={};
+$('#moods').innerHTML=MOODS.map(m=>`<button data-m="${m[0]}">${m[0]} ${m[1]}</button>`).join('');
+function openStamp(){stampData={};$('#textIn').value='';$('#photoPrev').style.display='none';$('#photoIn').value='';$$('#moods button').forEach(b=>b.classList.remove('on'));$('#stampOk').disabled=true;$('#stamp').classList.add('on')}
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p===b.dataset.p))});
+function refreshOk(){$('#stampOk').disabled=!(stampData.photo||stampData.text||stampData.mood)}
+$$('#moods button').forEach(b=>b.onclick=()=>{$$('#moods button').forEach(x=>x.classList.toggle('on',x===b));stampData.mood=b.dataset.m;refreshOk()});
+$('#textIn').oninput=e=>{stampData.text=e.target.value.trim();refreshOk()};
+$('#photoIn').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{
+    const r=Math.min(1,480/img.width),cv=document.createElement('canvas');cv.width=img.width*r;cv.height=img.height*r;
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    stampData.photo=cv.toDataURL('image/jpeg',.7);$('#photoPrev').src=stampData.photo;$('#photoPrev').style.display='block';refreshOk();
+  };img.src=URL.createObjectURL(f);
+};
+$('#stampCancel').onclick=()=>{$('#stamp').classList.remove('on');renderHome()};
+$('#stampOk').onclick=()=>{
+  $('#stamp').classList.remove('on');
+  const c=byId(S.active);
+  S.lit.unshift({id:c.id,litAt:today(),stamp:stampData});
+  S.active=null;save();
+  const card=$('#s-home .card');card.classList.add('blooming');
+  setTimeout(()=>card.classList.add('fly'),2100);
+  setTimeout(()=>{toast('已收进陈列盒 ✦');renderHome()},3100);
+};
+
+/* collection */
+function renderBox(){
+  $('#boxTitle').textContent=`已点亮 ${S.lit.length} / ${CARDS.length}`;
+  $('#grid').innerHTML=CARDS.map(c=>{
+    const l=S.lit.find(x=>x.id===c.id);
+    return l?`<div class="mini got" data-id="${c.id}" style="${style(c)}">${c.g}<small>${c.name.split(' · ')[0]}</small></div>`:`<div class="mini">？<small>未解锁</small></div>`;
+  }).join('');
+  $$('.mini.got').forEach(m=>m.onclick=()=>openDetail(m.dataset.id));
+}
+function openDetail(id){
+  const c=byId(id),l=S.lit.find(x=>x.id===id),s=l.stamp||{};
+  const d=$('#detail');
+  d.innerHTML=`<div class="card color" style="${style(c)}"><div class="face front"><div class="num">${c.num}</div><div class="glyph"><span>${c.g}</span></div><div class="name">${c.name}</div><div class="task">点击翻面查看支线档案</div></div><div class="face archive"><b>支线档案</b><div>${c.name}</div><div>点亮日期：${l.litAt}</div>${s.mood?`<div>心情：${s.mood}</div>`:''}${s.text?`<div>碎碎念：${s.text.replace(/</g,'&lt;')}</div>`:''}${s.photo?`<img src="${s.photo}">`:''}</div></div>`;
+  d.classList.add('on');
+  const card=d.querySelector('.card');card.onclick=e=>{e.stopPropagation();card.classList.toggle('flip')};
+  d.onclick=()=>d.classList.remove('on');
+}
+window.addEventListener('deviceorientation',e=>{const g=Math.max(-40,Math.min(40,e.gamma||0));$$('.mini.got').forEach(m=>m.style.setProperty('--sh',g*2+'%'))});
+
+/* dev */
+$('#devShake').onclick=()=>{if($('#s-altar').classList.contains('on'))triggerShuffle(true);else toast('先进入抽牌台')};
+$('#devDay').onclick=()=>{S.dayOffset++;save();toast('已前进到下一天，抽牌机会刷新');renderHome()};
+$('#devReset').onclick=()=>{if(confirm('清空所有 demo 数据？')){S=fresh();save();show('home')}};
+
+show('home');
+</script>
+</body>
+</html>
